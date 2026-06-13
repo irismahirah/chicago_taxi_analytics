@@ -1,0 +1,31 @@
+config {
+  type: "view",
+  schema: "chicago_taxi_analytics_us",
+  name: "mart_payment_insights",
+  description: "Analyses trip volume, revenue, and tipping behaviour by payment type."
+}
+
+SELECT
+  payment_type,
+
+  COUNT(*) AS total_trips,
+  ROUND(SUM(fare), 2) AS total_fare,
+  ROUND(SUM(tips), 2) AS total_tips,
+  ROUND(SUM(trip_total), 2) AS total_revenue,
+
+  ROUND(AVG(fare), 2) AS avg_fare,
+  ROUND(AVG(tips), 2) AS avg_tip_per_trip,
+  ROUND(AVG(trip_total), 2) AS avg_trip_value,
+
+  ROUND(SAFE_DIVIDE(SUM(tips), SUM(fare)), 4) AS tip_rate
+
+FROM ${ref("taxi_trips")}
+
+WHERE payment_type IS NOT NULL
+  AND TRIM(payment_type) != ''
+
+GROUP BY
+  payment_type
+
+ORDER BY
+  total_revenue DESC

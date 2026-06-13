@@ -1,0 +1,10 @@
+config {
+  type: "view",
+  schema: "chicago_taxi_analytics_us",
+  name: "data_taxi_trips"
+}
+
+SELECT
+  *
+FROM `bigquery-public-data.chicago_taxi_trips.taxi_trips`
+LIMIT 100

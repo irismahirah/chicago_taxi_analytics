@@ -1,0 +1,68 @@
+-- Cleaning Dataset
+config {
+  type: "view",
+  schema: "chicago_taxi_analytics_us",
+  name: "taxi_trips",
+  description: "This view provides a cleaned and filtered subset of the Chicago Taxi Trips public dataset."
+}
+
+WITH source_data AS (
+  SELECT *
+  FROM `bigquery-public-data.chicago_taxi_trips.taxi_trips`
+),
+
+-- 1) Remove duplicates using unique_key
+deduplicated AS (
+  SELECT *
+  FROM source_data
+  WHERE unique_key IS NOT NULL
+  QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY unique_key
+    ORDER BY trip_start_timestamp DESC
+  ) = 1
+),
+
+-- 2) Trim text columns
+cleaned AS (
+  SELECT
+    unique_key,
+
+    TRIM(taxi_id) AS taxi_id,
+    TRIM(payment_type) AS payment_type,
+    TRIM(company) AS company,
+
+    trip_start_timestamp,
+    trip_end_timestamp,
+
+-- 3) Create new date/time columns
+    DATE(trip_start_timestamp) AS trip_date,
+    EXTRACT(HOUR FROM trip_start_timestamp) AS trip_hour,
+    EXTRACT(MONTH FROM trip_start_timestamp) AS trip_month,
+    EXTRACT(YEAR FROM trip_start_timestamp) AS trip_year,
+    EXTRACT(DAYOFWEEK FROM trip_start_timestamp) AS day_of_week,
+
+    trip_seconds,
+    trip_miles,
+    fare,
+    tips,
+    tolls,
+    extras,
+    trip_total
+
+  FROM deduplicated -- From the removed duplicates
+
+--4) Clean nulls, invalid values such as (-)
+  WHERE taxi_id IS NOT NULL
+    AND TRIM(taxi_id) != ''
+    AND trip_start_timestamp IS NOT NULL
+    AND trip_end_timestamp IS NOT NULL
+    AND trip_miles >= 0
+    AND trip_seconds > 0
+    AND fare >= 0
+    AND tips >= 0
+    AND trip_total >= 0
+)
+
+--3) Export cleaned dataset to analysis
+SELECT *
+FROM cleaned

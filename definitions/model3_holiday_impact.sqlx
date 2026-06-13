@@ -1,0 +1,65 @@
+config {
+  type: "view",
+  schema: "chicago_taxi_analytics_us",
+  name: "mart_holiday_impact",
+  description: "Compares taxi trip volume and revenue between selected US public holidays and normal days."
+}
+
+WITH holidays AS (
+  SELECT DATE '2023-01-01' AS holiday_date, 'New Year Day' AS holiday_name UNION ALL
+  SELECT DATE '2023-07-04', 'Independence Day' UNION ALL
+  SELECT DATE '2023-11-23', 'Thanksgiving Day' UNION ALL
+  SELECT DATE '2023-12-25', 'Christmas Day' UNION ALL
+
+  SELECT DATE '2024-01-01', 'New Year Day' UNION ALL
+  SELECT DATE '2024-07-04', 'Independence Day' UNION ALL
+  SELECT DATE '2024-11-28', 'Thanksgiving Day' UNION ALL
+  SELECT DATE '2024-12-25', 'Christmas Day' UNION ALL
+
+  SELECT DATE '2025-01-01', 'New Year Day' UNION ALL
+  SELECT DATE '2025-07-04', 'Independence Day' UNION ALL
+  SELECT DATE '2025-11-27', 'Thanksgiving Day' UNION ALL
+  SELECT DATE '2025-12-25', 'Christmas Day'
+),
+
+daily_trips AS (
+  SELECT
+    DATE(trip_start_timestamp) AS trip_date,
+    COUNT(*) AS total_trips,
+    ROUND(SUM(trip_total), 2) AS total_revenue,
+    ROUND(AVG(trip_total), 2) AS avg_trip_value,
+    COUNT(DISTINCT taxi_id) AS active_taxis
+  FROM ${ref("taxi_trips")}
+  WHERE DATE(trip_start_timestamp) BETWEEN DATE '2023-01-01' AND DATE '2025-12-31'
+  GROUP BY trip_date
+),
+
+holiday_flag AS (
+  SELECT
+    d.trip_date,
+    COALESCE(h.holiday_name, 'Non-Holiday') AS holiday_name,
+    CASE
+      WHEN h.holiday_date IS NOT NULL THEN 'Holiday'
+      ELSE 'Non-Holiday'
+    END AS day_type,
+    d.total_trips,
+    d.total_revenue,
+    d.avg_trip_value,
+    d.active_taxis
+  FROM daily_trips d
+  LEFT JOIN holidays h
+    ON d.trip_date = h.holiday_date
+)
+
+SELECT
+  day_type,
+  holiday_name,
+  COUNT(*) AS number_of_days,
+  ROUND(AVG(total_trips), 2) AS avg_daily_trips,
+  ROUND(AVG(total_revenue), 2) AS avg_daily_revenue,
+  ROUND(AVG(avg_trip_value), 2) AS avg_trip_value,
+  ROUND(AVG(active_taxis), 2) AS avg_active_taxis
+
+FROM holiday_flag
+GROUP BY day_type, holiday_name
+ORDER BY day_type, avg_daily_trips DESC

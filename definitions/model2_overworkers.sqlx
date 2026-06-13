@@ -1,0 +1,93 @@
+config {
+  type: "view",
+  schema: "chicago_taxi_analytics_us",
+  name: "mart_overworkers",
+  description: "Top 100 taxi IDs with frequent long shifts and insufficient rest based on an 8-hour break rule."
+}
+
+WITH ordered_trips AS (
+  SELECT
+    taxi_id,
+    trip_start_timestamp,
+    trip_end_timestamp,
+    trip_seconds,
+    trip_total,
+
+    LAG(trip_end_timestamp) OVER (
+      PARTITION BY taxi_id
+      ORDER BY trip_start_timestamp
+    ) AS previous_trip_end
+
+  FROM ${ref("taxi_trips")}
+),
+
+trip_gaps AS (
+  SELECT
+    *,
+    TIMESTAMP_DIFF(trip_start_timestamp, previous_trip_end, HOUR) AS break_hours,
+
+    CASE
+      WHEN previous_trip_end IS NULL THEN 1
+      WHEN TIMESTAMP_DIFF(trip_start_timestamp, previous_trip_end, HOUR) >= 8 THEN 1
+      ELSE 0
+    END AS new_shift_flag
+
+  FROM ordered_trips
+),
+
+shift_groups AS (
+  SELECT
+    *,
+    SUM(new_shift_flag) OVER (
+      PARTITION BY taxi_id
+      ORDER BY trip_start_timestamp
+      ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+    ) AS shift_id
+
+  FROM trip_gaps
+),
+
+shift_summary AS (
+  SELECT
+    taxi_id,
+    shift_id,
+    MIN(trip_start_timestamp) AS shift_start,
+    MAX(trip_end_timestamp) AS shift_end,
+    TIMESTAMP_DIFF(MAX(trip_end_timestamp), MIN(trip_start_timestamp), HOUR) AS shift_duration_hours,
+    COUNT(*) AS trips_in_shift,
+    ROUND(SUM(trip_seconds) / 3600, 2) AS active_trip_hours,
+    ROUND(SUM(trip_total), 2) AS shift_revenue
+
+  FROM shift_groups
+  GROUP BY taxi_id, shift_id
+),
+
+taxi_overwork_summary AS (
+  SELECT
+    taxi_id,
+    COUNT(*) AS total_shifts,
+    COUNTIF(shift_duration_hours >= 12) AS long_shift_count,
+    ROUND(AVG(shift_duration_hours), 2) AS avg_shift_duration_hours,
+    MAX(shift_duration_hours) AS max_shift_duration_hours,
+    ROUND(SUM(active_trip_hours), 2) AS total_active_trip_hours,
+    ROUND(SUM(shift_revenue), 2) AS total_revenue,
+    ROUND(SAFE_DIVIDE(COUNTIF(shift_duration_hours >= 12), COUNT(*)), 4) AS long_shift_rate
+
+  FROM shift_summary
+  GROUP BY taxi_id
+)
+
+SELECT
+  taxi_id,
+  total_shifts,
+  long_shift_count,
+  avg_shift_duration_hours,
+  max_shift_duration_hours,
+  total_active_trip_hours,
+  total_revenue,
+  long_shift_rate
+
+FROM taxi_overwork_summary
+WHERE total_shifts >= 10
+ORDER BY long_shift_count DESC, avg_shift_duration_hours DESC
+LIMIT 100

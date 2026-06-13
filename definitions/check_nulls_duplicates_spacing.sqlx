@@ -1,0 +1,56 @@
+config {
+    type: "view",
+    schema: "chicago_taxi_analytics_us",
+    name: "null_dupe_space_check_taxi_trips"
+}
+
+WITH source_data AS (
+  SELECT *
+  FROM `bigquery-public-data.chicago_taxi_trips.taxi_trips`
+),
+
+-- 1) Null check
+null_check_taxi_trips AS (
+  SELECT
+    COUNT(*) AS total_rows,
+    COUNTIF(unique_key IS NULL) AS null_unique_key,
+    COUNTIF(taxi_id IS NULL) AS null_taxi_id,
+    COUNTIF(trip_start_timestamp IS NULL) AS null_trip_start_timestamp,
+    COUNTIF(trip_end_timestamp IS NULL) AS null_trip_end_timestamp,
+    COUNTIF(trip_seconds IS NULL) AS null_trip_seconds,
+    COUNTIF(trip_miles IS NULL) AS null_trip_miles,
+    COUNTIF(fare IS NULL) AS null_fare,
+    COUNTIF(tips IS NULL) AS null_tips,
+    COUNTIF(trip_total IS NULL) AS null_trip_total,
+    COUNTIF(payment_type IS NULL) AS null_payment_type,
+    COUNTIF(company IS NULL) AS null_company
+  FROM source_data
+),
+
+-- 2) Duplicate check
+duplicate_check_taxi_trips AS (
+  SELECT
+    COUNT(*) AS duplicated_unique_keys
+  FROM (
+    SELECT
+      unique_key
+    FROM source_data
+    WHERE unique_key IS NOT NULL
+    GROUP BY unique_key
+    HAVING COUNT(*) > 1
+  )
+),
+
+-- 3) Trailing spacing check
+trailing_space_check_taxi_trips AS (
+  SELECT
+    COUNTIF(payment_type IS NOT NULL AND payment_type != TRIM(payment_type)) AS payment_type_spacing_issues,
+    COUNTIF(company IS NOT NULL AND company != TRIM(company)) AS company_spacing_issues,
+    COUNTIF(taxi_id IS NOT NULL AND taxi_id != TRIM(taxi_id)) AS taxi_id_spacing_issues
+  FROM source_data
+)
+
+SELECT *
+FROM null_check_taxi_trips
+CROSS JOIN duplicate_check_taxi_trips
+CROSS JOIN trailing_space_check_taxi_trips

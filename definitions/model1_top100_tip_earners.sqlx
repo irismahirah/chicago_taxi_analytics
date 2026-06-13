@@ -1,0 +1,35 @@
+config {
+  type: "view",
+  schema: "chicago_taxi_analytics_us",
+  name: "mart_top_tip_earners",
+  description: "Top 100 taxi IDs by total tips earned in the latest 3 months available in the dataset."
+}
+
+WITH max_date AS (
+  SELECT
+    MAX(DATE(trip_start_timestamp)) AS latest_date
+  FROM ${ref("taxi_trips")}
+),
+
+last_3_months AS (
+  SELECT
+    t.*
+  FROM ${ref("taxi_trips")} t
+  CROSS JOIN max_date m
+  WHERE DATE(t.trip_start_timestamp) >= DATE_SUB(m.latest_date, INTERVAL 3 MONTH)
+)
+
+SELECT
+  taxi_id,
+  COUNT(*) AS total_trips,
+  ROUND(SUM(tips), 2) AS total_tips,
+  ROUND(SUM(fare), 2) AS total_fare,
+  ROUND(SUM(trip_total), 2) AS total_revenue,
+  ROUND(AVG(tips), 2) AS avg_tip_per_trip,
+  ROUND(SAFE_DIVIDE(SUM(tips), SUM(fare)), 4) AS tip_rate
+
+FROM last_3_months
+GROUP BY taxi_id
+HAVING total_trips >= 10
+ORDER BY total_tips DESC
+LIMIT 100
