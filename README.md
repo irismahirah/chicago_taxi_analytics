@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 Project Title: Chicago Taxi Trips Data Analytics
 
 1. Overview
@@ -64,3 +65,6 @@ c) Customers;
 a)
 b)
 c)
+=======
+# chicago_taxi_analytics
+>>>>>>> refs/heads/main
