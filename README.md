@@ -24,8 +24,7 @@ e) Export visualizations to Data Studio for complete dashboard
 
 4. Methodology
 
-a) Data Cleaning/Transformation 
-- Data Models; taxi_trips_stg, taxi_trips_cleaned
+a) Data Cleaning/Transformation; taxi_trips_stg, taxi_trips_cleaned
 b) Data Aggregration
 - Data Models; top_tip_earners, overworkers
 3) Data Summarization

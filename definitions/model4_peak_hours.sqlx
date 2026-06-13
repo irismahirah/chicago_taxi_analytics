@@ -1,0 +1,37 @@
+config {
+  type: "view",
+  schema: "chicago_taxi_analytics_us",
+  name: "mart_peak_hours",
+  description: "Analyses taxi demand by day of week and hour to identify peak demand periods."
+}
+
+SELECT
+  EXTRACT(DAYOFWEEK FROM trip_start_timestamp) AS day_of_week,
+
+  CASE EXTRACT(DAYOFWEEK FROM trip_start_timestamp)
+    WHEN 1 THEN 'Sunday'
+    WHEN 2 THEN 'Monday'
+    WHEN 3 THEN 'Tuesday'
+    WHEN 4 THEN 'Wednesday'
+    WHEN 5 THEN 'Thursday'
+    WHEN 6 THEN 'Friday'
+    WHEN 7 THEN 'Saturday'
+  END AS day_name,
+
+  EXTRACT(HOUR FROM trip_start_timestamp) AS trip_hour,
+
+  COUNT(*) AS total_trips,
+  COUNT(DISTINCT taxi_id) AS active_taxis,
+  ROUND(SUM(trip_total), 2) AS total_revenue,
+  ROUND(AVG(trip_total), 2) AS avg_trip_value,
+  ROUND(SAFE_DIVIDE(COUNT(*), COUNT(DISTINCT taxi_id)), 2) AS trips_per_active_taxi
+
+FROM ${ref("taxi_trips")}
+
+GROUP BY
+  day_of_week,
+  day_name,
+  trip_hour
+
+ORDER BY
+  total_trips DESC

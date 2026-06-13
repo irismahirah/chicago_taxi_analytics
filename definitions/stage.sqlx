@@ -1,7 +1,7 @@
 -- Cleaning Dataset
 config {
   type: "view",
-  schema: "chicago_taxi_analysis",
+  schema: "chicago_taxi_analytics_us",
   name: "taxi_trips",
   description: "This view provides a cleaned and filtered subset of the Chicago Taxi Trips public dataset."
 }
